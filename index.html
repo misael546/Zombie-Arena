@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#101713">
+<title>Zombie Arena</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#0b100e;color:#eef5ee}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 50% 0,#1b3025,#0b100e 65%);display:flex;justify-content:center;align-items:center;padding:14px}
+#app{width:min(100%,900px)}header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+.logo{font-weight:900;letter-spacing:2px;font-size:clamp(18px,4vw,25px)}.logo span{color:#8ee66b}
+.stats{display:flex;gap:8px}.stat{background:#17231c;border:1px solid #2c4635;border-radius:10px;padding:7px 12px;font-size:12px;color:#a9c4ad}.stat b{display:block;color:#fff;font-size:18px}
+#stage{position:relative;border:1px solid #35513b;border-radius:16px;overflow:hidden;background:#111a14;box-shadow:0 18px 60px #0009}
+canvas{display:block;width:100%;height:auto;aspect-ratio:16/10;touch-action:none}
+#overlay{position:absolute;inset:0;display:grid;place-items:center;background:#07100bdc;text-align:center;padding:20px}
+.panel{max-width:420px}.panel h1{font-size:clamp(28px,7vw,48px);margin:0 0 8px;letter-spacing:2px}.panel p{color:#b3c8b7;line-height:1.5}
+button{border:0;border-radius:12px;background:#8ee66b;color:#10200f;font-weight:900;padding:13px 24px;font-size:15px;cursor:pointer}
+.hint{color:#91a998;font-size:12px;text-align:center;margin:10px 0}
+.mobile{display:none;justify-content:space-between;align-items:center;padding:12px 5px 0;touch-action:none}
+#stick{width:112px;height:112px;border-radius:50%;background:#213529aa;border:2px solid #52745a;position:relative;touch-action:none}
+#knob{position:absolute;width:44px;height:44px;border-radius:50%;background:#8ee66b;left:32px;top:32px;box-shadow:0 3px 12px #0008}
+#fire{width:88px;height:88px;border-radius:50%;background:#e66b52;color:white;border:4px solid #ffad8e;box-shadow:0 5px 18px #0008}
+@media(pointer:coarse){.mobile{display:flex}.hint{display:none}}
+@media(max-width:480px){body{padding:8px}.stat{padding:6px 9px}.mobile{padding-top:9px}}
+</style>
+</head>
+<body><main id="app">
+<header><div class="logo">ZOMBIE <span>ARENA</span></div><div class="stats"><div class="stat">VIDA<b id="health">100</b></div><div class="stat">BAJAS<b id="kills">0</b></div><div class="stat">OLEADA<b id="wave">1</b></div></div></header>
+<section id="stage"><canvas id="game" width="960" height="600"></canvas><div id="overlay"><div class="panel"><h1>ZOMBIE <span style="color:#8ee66b">ARENA</span></h1><p>Sobrevive a los zombis. Muévete por la arena y dispara para mantenerlos lejos.</p><button id="start">COMENZAR</button></div></div></section>
+<div class="mobile"><div id="stick"><div id="knob"></div></div><button id="fire">DISPARAR</button></div>
+<p class="hint">PC: WASD o flechas para moverte · Espacio para disparar</p>
+</main>
+<script>
+(()=>{
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d'),W=canvas.width,H=canvas.height;
+const $=id=>document.getElementById(id);let player,zombies,bullets,particles,kills,wave,health,running=false,last=0,spawn=0,keys={},move={x:0,y:0},firing=false;
+const rand=(a,b)=>Math.random()*(b-a)+a,dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+function reset(){player={x:W/2,y:H/2,r:17,speed:245,angle:0,inv:0};zombies=[];bullets=[];particles=[];kills=0;wave=1;health=100;spawn=0;updateHud();for(let i=0;i<5;i++)spawnZombie()}
+function updateHud(){$('health').textContent=health;$('kills').textContent=kills;$('wave').textContent=wave}
+function spawnZombie(){let side=Math.floor(Math.random()*4),x=side===0?-25:side===1?W+25:rand(0,W),y=side===2?-25:side===3?H+25:rand(0,H);zombies.push({x,y,size:rand(22,29),speed:rand(48,72)+wave*3,hp:1,hit:0})}
+function shoot(){let target=null,best=Infinity;for(const z of zombies){let d=dist(player,z);if(d<best){best=d;target=z}}if(!target)return;player.angle=Math.atan2(target.y-player.y,target.x-player.x);let a=player.angle;bullets.push({x:player.x+Math.cos(a)*22,y:player.y+Math.sin(a)*22,vx:Math.cos(a)*620,vy:Math.sin(a)*620,life:1.2})}
+function burst(x,y,color,n=7){for(let i=0;i<n;i++){let a=rand(0,Math.PI*2),s=rand(40,170);particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:rand(.2,.5),color})}}
+function endGame(){running=false;$('overlay').style.display='grid';$('overlay').innerHTML='<div class="panel"><h1>FIN DEL JUEGO</h1><p>Eliminaste <b>'+kills+'</b> zombis y llegaste a la oleada <b>'+wave+'</b>.</p><button id="start">INTENTAR DE NUEVO</button></div>';$('start').onclick=start}
+function start(){reset();running=true;$('overlay').style.display='none';last=performance.now();requestAnimationFrame(loop)}
+function update(dt){
+let dx=move.x+(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0),dy=move.y+(keys.ArrowDown||keys.s?1:0)-(keys.ArrowUp||keys.w?1:0),len=Math.hypot(dx,dy);if(len>1){dx/=len;dy/=len}
+if(len>.05){player.x+=dx*player.speed*dt;player.y+=dy*player.speed*dt}
+player.x=Math.max(22,Math.min(W-22,player.x));player.y=Math.max(22,Math.min(H-22,player.y));player.inv=Math.max(0,player.inv-dt);
+if(firing){spawn-=dt;if(spawn<=0){shoot();spawn=.19}}
+for(const z of zombies){let a=Math.atan2(player.y-z.y,player.x-z.x);z.x+=Math.cos(a)*z.speed*dt;z.y+=Math.sin(a)*z.speed*dt;z.hit=Math.max(0,z.hit-dt);if(dist(player,z)<player.r+z.size*.42&&player.inv<=0){health-=10;player.inv=.65;updateHud();burst(z.x,z.y,'#ff725f',5);if(health<=0){endGame();return}}}
+for(const b of bullets){b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;for(const z of zombies){if(z.hp>0&&Math.hypot(b.x-z.x,b.y-z.y)<z.size*.55){z.hp=0;b.life=0;kills++;burst(z.x,z.y,'#8ee66b');updateHud();break}}}
+bullets=bullets.filter(b=>b.life>0&&b.x>-10&&b.x<W+10&&b.y>-10&&b.y<H+10);zombies=zombies.filter(z=>z.hp>0);
+for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;p.vx*=.94;p.vy*=.94}particles=particles.filter(p=>p.life>0);
+if(zombies.length===0){wave++;for(let i=0;i<Math.min(5+wave*2,30);i++)spawnZombie();updateHud()}
+}
+function draw(){
+ctx.clearRect(0,0,W,H);ctx.fillStyle='#152219';ctx.fillRect(0,0,W,H);
+ctx.strokeStyle='#263c2b';ctx.lineWidth=1;for(let x=0;x<W;x+=48){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}for(let y=0;y<H;y+=48){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}
+ctx.strokeStyle='#52745a';ctx.lineWidth=8;ctx.strokeRect(4,4,W-8,H-8);
+for(const b of bullets){ctx.fillStyle='#ffe28a';ctx.beginPath();ctx.arc(b.x,b.y,5,0,Math.PI*2);ctx.fill()}
+for(const z of zombies){ctx.save();ctx.translate(z.x,z.y);ctx.rotate(Math.atan2(player.y-z.y,player.x-z.x));ctx.fillStyle='#315d37';ctx.fillRect(-z.size/2,-z.size/2,z.size,z.size);ctx.fillStyle='#8ee66b';ctx.fillRect(-z.size/2+4,-z.size/2+5,5,5);ctx.fillRect(3,-z.size/2+5,5,5);ctx.fillStyle='#17251a';ctx.fillRect(-5,4,10,4);ctx.restore()}
+ctx.save();ctx.translate(player.x,player.y);ctx.rotate(player.angle);ctx.fillStyle='#b9c9d2';ctx.fillRect(5,-5,25,10);ctx.fillStyle=player.inv>0?'#fff':'#4da8e8';ctx.beginPath();ctx.arc(0,0,player.r,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#d9f0ff';ctx.lineWidth=3;ctx.stroke();ctx.restore();
+for(const p of particles){ctx.globalAlpha=Math.max(0,p.life*2);ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,4,4)}ctx.globalAlpha=1;
+}
+function loop(t){if(!running)return;let dt=Math.min((t-last)/1000,.033);last=t;update(dt);draw();if(running)requestAnimationFrame(loop)}
+$('start').onclick=start;window.addEventListener('keydown',e=>{keys[e.key]=true;if(e.code==='Space'){e.preventDefault();firing=true}});window.addEventListener('keyup',e=>{keys[e.key]=false;if(e.code==='Space')firing=false});
+const stick=$('stick'),knob=$('knob');let pointer=null;stick.addEventListener('pointerdown',e=>{pointer=e.pointerId;stick.setPointerCapture(pointer);joy(e)});stick.addEventListener('pointermove',e=>{if(e.pointerId===pointer)joy(e)});function joy(e){let r=stick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=e.clientX-cx,dy=e.clientY-cy,m=Math.min(34,Math.hypot(dx,dy)),a=Math.atan2(dy,dx);move={x:Math.cos(a)*m/34,y:Math.sin(a)*m/34};knob.style.transform='translate('+move.x*34+'px,'+move.y*34+'px)'}function release(){pointer=null;move={x:0,y:0};knob.style.transform='translate(0,0)'}stick.addEventListener('pointerup',release);stick.addEventListener('pointercancel',release);
+const fire=$('fire');fire.addEventListener('pointerdown',e=>{e.preventDefault();firing=true;fire.setPointerCapture(e.pointerId)});fire.addEventListener('pointerup',()=>firing=false);fire.addEventListener('pointercancel',()=>firing=false);fire.addEventListener('lostpointercapture',()=>firing=false);
+reset();draw();
+})();
+</script></body></html>

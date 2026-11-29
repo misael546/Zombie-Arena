@@ -56,7 +56,6 @@ test('carga, inicia, dibuja el escenario y no genera errores', async ({ page }) 
   await page.locator('#start').click();
   await expect(page.locator('#overlay')).toBeHidden();
   await expect.poll(async () => (await pixelStats(page)).bluePixels).toBeGreaterThan(100);
-  await expect.poll(async () => (await pixelStats(page)).bulletPixels).toBeGreaterThanOrEqual(0);
   expect(errors).toEqual([]);
 });
 
@@ -150,10 +149,12 @@ test('la pantalla móvil no produce desplazamiento horizontal', async ({ page })
   expect(errors).toEqual([]);
 });
 
-test('se puede reiniciar después de comenzar', async ({ page }) => {
+test('al recargar se puede iniciar una partida nueva', async ({ page }) => {
   const errors = watchErrors(page);
   await startGame(page);
-  await page.locator('#start').click().catch(() => {});
+  await page.reload();
+  await expect(page.locator('#overlay')).toBeVisible();
+  await page.locator('#start').click();
   await expect(page.locator('#overlay')).toBeHidden();
   expect(errors).toEqual([]);
 });

@@ -17,6 +17,7 @@ test('el juego carga, dibuja el escenario y comienza', async ({ page }) => {
   await page.locator('#start').click();
   await expect(page.locator('#overlay')).toBeHidden();
   await page.waitForTimeout(200);
+  expect(pageErrors).toEqual([]);
   const colors = await page.locator('#game').evaluate(canvas => {
     const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
     const samples = new Set();

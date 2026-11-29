@@ -73,7 +73,13 @@ for(const p of particles){ctx.globalAlpha=Math.max(0,p.life*2);ctx.fillStyle=p.c
 function loop(t){if(!running)return;let dt=Math.min((t-last)/1000,.033);last=t;update(dt);draw();if(running)requestAnimationFrame(loop)}
 $('start').onclick=start;$('weaponBtn').onclick=changeWeapon;window.addEventListener('keydown',e=>{keys[e.key]=true;if(e.code==='Space'){e.preventDefault();firing=true}if(e.key==='1') {weaponIndex=0;updateHud()}if(e.key==='2'){weaponIndex=1;updateHud()}if(e.key==='3'){weaponIndex=2;updateHud()}});window.addEventListener('keyup',e=>{keys[e.key]=false;if(e.code==='Space')firing=false});
 const stick=$('stick'),knob=$('knob');let pointer=null;stick.addEventListener('pointerdown',e=>{pointer=e.pointerId;stick.setPointerCapture(pointer);joy(e)});stick.addEventListener('pointermove',e=>{if(e.pointerId===pointer)joy(e)});function joy(e){let r=stick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=e.clientX-cx,dy=e.clientY-cy,m=Math.min(34,Math.hypot(dx,dy)),a=Math.atan2(dy,dx);move={x:Math.cos(a)*m/34,y:Math.sin(a)*m/34};knob.style.transform='translate('+move.x*34+'px,'+move.y*34+'px)'}function release(){pointer=null;move={x:0,y:0};knob.style.transform='translate(0,0)'}stick.addEventListener('pointerup',release);stick.addEventListener('pointercancel',release);
-const fire=$('fire');fire.addEventListener('pointerdown',e=>{e.preventDefault();firing=true;fire.setPointerCapture(e.pointerId)});fire.addEventListener('pointerup',()=>firing=false);fire.addEventListener('pointercancel',()=>firing=false);fire.addEventListener('lostpointercapture',()=>firing=false);\n// También permite disparar manteniendo pulsada cualquier zona del escenario.\ncanvas.addEventListener('pointerdown',e=>{if(!running)return;e.preventDefault();firing=true;canvas.setPointerCapture(e.pointerId)});\ncanvas.addEventListener('pointerup',()=>firing=false);\ncanvas.addEventListener('pointercancel',()=>firing=false);\ncanvas.addEventListener('lostpointercapture',()=>firing=false);\nwindow.addEventListener('blur',()=>{firing=false;release()});
+const fire=$('fire');fire.addEventListener('pointerdown',e=>{e.preventDefault();firing=true;fire.setPointerCapture(e.pointerId)});fire.addEventListener('pointerup',()=>firing=false);fire.addEventListener('pointercancel',()=>firing=false);fire.addEventListener('lostpointercapture',()=>firing=false);
+// También permite disparar manteniendo pulsada cualquier zona del escenario. 
+canvas.addEventListener('pointerdown',e=>{if(!running)return;e.preventDefault();firing=true;canvas.setPointerCapture(e.pointerId)}); 
+canvas.addEventListener('pointerup',()=>firing=false); 
+canvas.addEventListener('pointercancel',()=>firing=false); 
+canvas.addEventListener('lostpointercapture',()=>firing=false); 
+window.addEventListener('blur',()=>{firing=false;release()});
 reset();draw();
 })();
 </script></body></html>

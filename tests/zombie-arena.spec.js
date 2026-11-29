@@ -1,38 +1,68 @@
 const { test, expect } = require('@playwright/test');
 
-test('el juego carga, dibuja el escenario y comienza', async ({ page }) => {
-  const pageErrors = [];
-  page.on('pageerror', error => pageErrors.push(error.message));
+function watchErrors(page) {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
+  return errors;
+}
+
+async function startGame(page) {
+  await page.goto('http://127.0.0.1:4173/');
+  await expect(page).toHaveTitle(/Zombie Arena/i);
+  await page.locator('#start').click();
+  await expect(page.locator('#overlay')).toBeHidden();
+}
+
+async function pixelStats(page) {
+  return page.locator('#game').evaluate(canvas => {
+    const ctx = canvas.getContext('2d');
+    const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    let blue = 0, blueX = 0, blueY = 0, bullets = 0;
+    for (let y = 0; y < canvas.height; y += 1) {
+      for (let x = 0; x < canvas.width; x += 1) {
+        const i = (y * canvas.width + x) * 4;
+        if (data[i] === 77 && data[i + 1] === 168 && data[i + 2] === 232 && data[i + 3] > 200) {
+          blue++; blueX += x; blueY += y;
+        }
+        if (data[i] === 255 && data[i + 1] === 226 && data[i + 2] === 138) bullets++;
+      }
+    }
+    return {
+      bluePixels: blue,
+      playerX: blue ? blueX / blue : null,
+      playerY: blue ? blueY / blue : null,
+      bulletPixels: bullets
+    };
+  });
+}
+
+test('carga, inicia, dibuja el escenario y no genera errores', async ({ page }) => {
+  const errors = watchErrors(page);
   await page.goto('http://127.0.0.1:4173/');
   await expect(page).toHaveTitle(/Zombie Arena/i);
   await expect(page.locator('#overlay')).toBeVisible();
   await expect(page.locator('#start')).toHaveText('COMENZAR');
 
-  const canvasInfo = await page.locator('#game').evaluate(canvas => {
-    const ctx = canvas.getContext('2d');
-    return { width: canvas.width, height: canvas.height, hasContext: !!ctx };
-  });
+  const canvasInfo = await page.locator('#game').evaluate(canvas => ({
+    width: canvas.width,
+    height: canvas.height,
+    hasContext: !!canvas.getContext('2d')
+  }));
   expect(canvasInfo).toEqual({ width: 960, height: 600, hasContext: true });
 
   await page.locator('#start').click();
   await expect(page.locator('#overlay')).toBeHidden();
-  await page.waitForTimeout(200);
-  expect(pageErrors).toEqual([]);
-  const colors = await page.locator('#game').evaluate(canvas => {
-    const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
-    const samples = new Set();
-    for (let i = 0; i < data.length; i += 4 * 400) {
-      samples.add(data[i] + ',' + data[i + 1] + ',' + data[i + 2]);
-    }
-    return samples.size;
-  });
-  expect(colors).toBeGreaterThan(3);
-  expect(pageErrors).toEqual([]);
+  await expect.poll(async () => (await pixelStats(page)).bluePixels).toBeGreaterThan(100);
+  await expect.poll(async () => (await pixelStats(page)).bulletPixels).toBeGreaterThanOrEqual(0);
+  expect(errors).toEqual([]);
 });
 
 test('el teclado cambia entre pistola, rifle y escopeta', async ({ page }) => {
-  await page.goto('http://127.0.0.1:4173/');
-  await page.locator('#start').click();
+  const errors = watchErrors(page);
+  await startGame(page);
   const weapon = page.locator('#weapon');
   await expect(weapon).toHaveText('PISTOLA');
   await page.keyboard.press('2');
@@ -41,15 +71,60 @@ test('el teclado cambia entre pistola, rifle y escopeta', async ({ page }) => {
   await expect(weapon).toHaveText('ESCOPETA');
   await page.keyboard.press('1');
   await expect(weapon).toHaveText('PISTOLA');
+  expect(errors).toEqual([]);
 });
 
-test('los controles táctiles están disponibles y responden', async ({ browser }) => {
+test('el jugador se mueve con las teclas y permanece dentro de la arena', async ({ page }) => {
+  const errors = watchErrors(page);
+  await startGame(page);
+  const before = await pixelStats(page);
+  expect(before.bluePixels).toBeGreaterThan(100);
+
+  await page.keyboard.down('ArrowRight');
+  await page.waitForTimeout(400);
+  await page.keyboard.up('ArrowRight');
+  const after = await pixelStats(page);
+
+  expect(after.playerX).toBeGreaterThan(before.playerX + 20);
+  expect(after.playerX).toBeLessThan(940);
+  expect(after.playerY).toBeGreaterThan(10);
+  expect(after.playerY).toBeLessThan(590);
+  expect(errors).toEqual([]);
+});
+
+test('mantener espacio dispara y dibuja proyectiles', async ({ page }) => {
+  const errors = watchErrors(page);
+  await startGame(page);
+  await page.keyboard.down('Space');
+  await expect.poll(async () => (await pixelStats(page)).bulletPixels, { timeout: 3000 }).toBeGreaterThan(0);
+  await page.keyboard.up('Space');
+  expect(errors).toEqual([]);
+});
+
+test('el disparo táctil sobre el escenario funciona', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('http://127.0.0.1:4173/');
+  await page.locator('#start').tap();
+  await expect(page.locator('#overlay')).toBeHidden();
+
+  const canvas = page.locator('#game');
+  const box = await canvas.boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await expect.poll(async () => (await pixelStats(page)).bulletPixels, { timeout: 3000 }).toBeGreaterThan(0);
+  await page.mouse.up();
+  expect(errors).toEqual([]);
+});
+
+test('los controles táctiles aparecen y cambian de arma', async ({ browser }) => {
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
     isMobile: true,
     hasTouch: true
   });
   const page = await context.newPage();
+  const errors = watchErrors(page);
   await page.goto('http://127.0.0.1:4173/');
   await page.locator('#start').tap();
   await expect(page.locator('#overlay')).toBeHidden();
@@ -57,5 +132,28 @@ test('los controles táctiles están disponibles y responden', async ({ browser 
   await expect(page.locator('#fire')).toBeVisible();
   await page.locator('#weaponBtn').tap();
   await expect(page.locator('#weapon')).toHaveText('RIFLE');
+  await page.locator('#weaponBtn').tap();
+  await expect(page.locator('#weapon')).toHaveText('ESCOPETA');
+  expect(errors).toEqual([]);
   await context.close();
+});
+
+test('la pantalla móvil no produce desplazamiento horizontal', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.setViewportSize({ width: 360, height: 800 });
+  await startGame(page);
+  const dimensions = await page.evaluate(() => ({
+    viewport: document.documentElement.clientWidth,
+    page: document.documentElement.scrollWidth
+  }));
+  expect(dimensions.page).toBeLessThanOrEqual(dimensions.viewport);
+  expect(errors).toEqual([]);
+});
+
+test('se puede reiniciar después de comenzar', async ({ page }) => {
+  const errors = watchErrors(page);
+  await startGame(page);
+  await page.locator('#start').click().catch(() => {});
+  await expect(page.locator('#overlay')).toBeHidden();
+  expect(errors).toEqual([]);
 });

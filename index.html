@@ -38,7 +38,7 @@ const $=id=>document.getElementById(id);let player,zombies,bullets,particles,kil
 const rand=(a,b)=>Math.random()*(b-a)+a,dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 function reset(){player={x:W/2,y:H/2,r:17,speed:245,angle:0,inv:0};zombies=[];bullets=[];particles=[];kills=0;wave=1;health=100;spawn=0;updateHud();for(let i=0;i<5;i++)spawnZombie()}
 function updateHud(){$('health').textContent=health;$('kills').textContent=kills;$('wave').textContent=wave}
-function spawnZombie(){let side=Math.floor(Math.random()*4),x=side===0?-25:side===1?W+25:rand(0,W),y=side===2?-25:side===3?H+25:rand(0,H);zombies.push({x,y,size:rand(22,29),speed:rand(48,72)+wave*3,hp:1,hit:0})}
+function spawnZombie(){let side=Math.floor(Math.random()*4),x=side===0?-25:side===1?W+25:rand(0,W),y=side===2?-25:side===3?H+25:rand(0,H);let roll=Math.random(),type=roll<.18?'runner':roll<.34?'tank':'walker';let cfg=type==='runner'?{size:19,speed:112+wave*3,hp:1,color:'#d6bd45'}:type==='tank'?{size:35,speed:39+wave*2,hp:3,color:'#8e5d42'}:{size:26,speed:64+wave*3,hp:1,color:'#477f4d'};zombies.push({x,y,...cfg,type,maxHp:cfg.hp,hit:0})}
 function shoot(){let target=null,best=Infinity;for(const z of zombies){let d=dist(player,z);if(d<best){best=d;target=z}}if(!target)return;player.angle=Math.atan2(target.y-player.y,target.x-player.x);let a=player.angle;bullets.push({x:player.x+Math.cos(a)*22,y:player.y+Math.sin(a)*22,vx:Math.cos(a)*620,vy:Math.sin(a)*620,life:1.2})}
 function burst(x,y,color,n=7){for(let i=0;i<n;i++){let a=rand(0,Math.PI*2),s=rand(40,170);particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:rand(.2,.5),color})}}
 function endGame(){running=false;$('overlay').style.display='grid';$('overlay').innerHTML='<div class="panel"><h1>FIN DEL JUEGO</h1><p>Eliminaste <b>'+kills+'</b> zombis y llegaste a la oleada <b>'+wave+'</b>.</p><button id="start">INTENTAR DE NUEVO</button></div>';$('start').onclick=start}
@@ -49,7 +49,7 @@ if(len>.05){player.x+=dx*player.speed*dt;player.y+=dy*player.speed*dt}
 player.x=Math.max(22,Math.min(W-22,player.x));player.y=Math.max(22,Math.min(H-22,player.y));player.inv=Math.max(0,player.inv-dt);
 if(firing){spawn-=dt;if(spawn<=0){shoot();spawn=.19}}
 for(const z of zombies){let a=Math.atan2(player.y-z.y,player.x-z.x);z.x+=Math.cos(a)*z.speed*dt;z.y+=Math.sin(a)*z.speed*dt;z.hit=Math.max(0,z.hit-dt);if(dist(player,z)<player.r+z.size*.42&&player.inv<=0){health-=10;player.inv=.65;updateHud();burst(z.x,z.y,'#ff725f',5);if(health<=0){endGame();return}}}
-for(const b of bullets){b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;for(const z of zombies){if(z.hp>0&&Math.hypot(b.x-z.x,b.y-z.y)<z.size*.55){z.hp=0;b.life=0;kills++;burst(z.x,z.y,'#8ee66b');updateHud();break}}}
+for(const b of bullets){b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;for(const z of zombies){if(z.hp>0&&Math.hypot(b.x-z.x,b.y-z.y)<z.size*.55){z.hp--;z.hit=.12;b.life=0;burst(z.x,z.y,z.color,4);if(z.hp<=0){kills++;burst(z.x,z.y,'#8ee66b',10);updateHud()}break}}}
 bullets=bullets.filter(b=>b.life>0&&b.x>-10&&b.x<W+10&&b.y>-10&&b.y<H+10);zombies=zombies.filter(z=>z.hp>0);
 for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;p.vx*=.94;p.vy*=.94}particles=particles.filter(p=>p.life>0);
 if(zombies.length===0){wave++;for(let i=0;i<Math.min(5+wave*2,30);i++)spawnZombie();updateHud()}
@@ -59,7 +59,7 @@ ctx.clearRect(0,0,W,H);ctx.fillStyle='#152219';ctx.fillRect(0,0,W,H);
 ctx.strokeStyle='#263c2b';ctx.lineWidth=1;for(let x=0;x<W;x+=48){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}for(let y=0;y<H;y+=48){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}
 ctx.strokeStyle='#52745a';ctx.lineWidth=8;ctx.strokeRect(4,4,W-8,H-8);
 for(const b of bullets){ctx.fillStyle='#ffe28a';ctx.beginPath();ctx.arc(b.x,b.y,5,0,Math.PI*2);ctx.fill()}
-for(const z of zombies){ctx.save();ctx.translate(z.x,z.y);ctx.rotate(Math.atan2(player.y-z.y,player.x-z.x));ctx.fillStyle='#315d37';ctx.fillRect(-z.size/2,-z.size/2,z.size,z.size);ctx.fillStyle='#8ee66b';ctx.fillRect(-z.size/2+4,-z.size/2+5,5,5);ctx.fillRect(3,-z.size/2+5,5,5);ctx.fillStyle='#17251a';ctx.fillRect(-5,4,10,4);ctx.restore()}
+for(const z of zombies){ctx.save();ctx.translate(z.x,z.y);ctx.rotate(Math.atan2(player.y-z.y,player.x-z.x));ctx.shadowColor=z.color;ctx.shadowBlur=z.type==='tank'?12:5;ctx.fillStyle=z.hit>0?'#ffffff':z.color;ctx.beginPath();ctx.roundRect(-z.size/2,-z.size/2,z.size,z.size,z.type==='tank'?9:5);ctx.fill();ctx.shadowBlur=0;ctx.fillStyle='#d9f5b0';ctx.fillRect(-z.size/2+4,-z.size/2+5,5,5);ctx.fillRect(3,-z.size/2+5,5,5);ctx.fillStyle='#182019';ctx.fillRect(-5,4,10,4);if(z.maxHp>1){ctx.fillStyle='#17251a';ctx.fillRect(-z.size/2,-z.size/2-8,z.size,4);ctx.fillStyle='#f3bd66';ctx.fillRect(-z.size/2,-z.size/2-8,z.size*z.hp/z.maxHp,4)}ctx.restore()}
 ctx.save();ctx.translate(player.x,player.y);ctx.rotate(player.angle);ctx.fillStyle='#b9c9d2';ctx.fillRect(5,-5,25,10);ctx.fillStyle=player.inv>0?'#fff':'#4da8e8';ctx.beginPath();ctx.arc(0,0,player.r,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#d9f0ff';ctx.lineWidth=3;ctx.stroke();ctx.restore();
 for(const p of particles){ctx.globalAlpha=Math.max(0,p.life*2);ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,4,4)}ctx.globalAlpha=1;
 }

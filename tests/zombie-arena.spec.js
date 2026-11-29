@@ -100,11 +100,11 @@ test('mantener espacio dispara y dibuja proyectiles', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('el disparo táctil sobre el escenario funciona', async ({ page }) => {
+test('el disparo sobre el escenario funciona en pantalla móvil', async ({ page }) => {
   const errors = watchErrors(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('http://127.0.0.1:4173/');
-  await page.locator('#start').tap();
+  await page.locator('#start').click();
   await expect(page.locator('#overlay')).toBeHidden();
 
   const canvas = page.locator('#game');

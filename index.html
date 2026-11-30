@@ -43,7 +43,9 @@ const maps=[
 [{x:130,y:120,w:96,h:42},{x:735,y:180,w:55,h:90},{x:390,y:105,w:72,h:48},{x:520,y:430,w:110,h:42},{x:220,y:455,w:60,h:55}],
 [{x:250,y:100,w:58,h:78},{x:640,y:115,w:105,h:38},{x:120,y:420,w:90,h:42},{x:710,y:390,w:65,h:70},{x:430,y:470,w:75,h:38}]
 ];
-function currentObstacles(){return maps[Math.floor((wave-1)/3)%maps.length]}
+for(const map of maps)for(const o of map)o.hp=6;
+function currentObstacles(){return maps[Math.floor((wave-1)/3)%maps.length].filter(o=>o.hp>0)}
+function obstacleAtSegment(x1,y1,x2,y2){const steps=Math.max(1,Math.ceil(Math.hypot(x2-x1,y2-y1)/8));for(let i=1;i<=steps;i++){const t=i/steps,x=x1+(x2-x1)*t,y=y1+(y2-y1)*t;const hit=currentObstacles().find(o=>x>=o.x-4&&x<=o.x+o.w+4&&y>=o.y-4&&y<=o.y+o.h+4);if(hit)return hit}return null}
 function circleHitsRect(x,y,r,o){const nx=Math.max(o.x,Math.min(x,o.x+o.w)),ny=Math.max(o.y,Math.min(y,o.y+o.h));return Math.hypot(x-nx,y-ny)<r}
 function blocked(x,y,r){return currentObstacles().some(o=>circleHitsRect(x,y,r,o))}
 function segmentBlocked(x1,y1,x2,y2,r){const steps=Math.max(1,Math.ceil(Math.hypot(x2-x1,y2-y1)/8));for(let i=1;i<=steps;i++){const t=i/steps;if(blocked(x1+(x2-x1)*t,y1+(y2-y1)*t,r))return true}return false}
@@ -53,7 +55,8 @@ function loadProfile(){try{const p=JSON.parse(localStorage.getItem(PROFILE_KEY)|
 function saveProfile(){try{localStorage.setItem(PROFILE_KEY,JSON.stringify({coins,unlockedWeapons,bestWave,bestKills}))}catch(e){}}
 function reset(){loadProfile();let cfg=selectedClass==="scout"?{speed:295,hp:85}:selectedClass==="medic"?{speed:230,hp:130}:{speed:245,hp:100};player={x:W/2,y:H/2,r:17,speed:cfg.speed,baseSpeed:cfg.speed,maxHealth:cfg.hp,angle:0,inv:0};zombies=[];bullets=[];particles=[];pickups=[];kills=0;wave=1;health=cfg.hp;damageLevel=0;spawn=0;weaponIndex=0;abilityCooldown=0;abilityActive=0;updateHud();for(let i=0;i<5;i++)spawnZombie()}
 function updateHud(){bestWave=Math.max(bestWave,wave);bestKills=Math.max(bestKills,kills);$('health').textContent=health;$('health').parentElement.classList.toggle('low',health<=30);$('kills').textContent=kills;$('wave').textContent=wave;$('weapon').textContent=weapons[weaponIndex].name;$('coins').textContent=coins;if($('shopCoins'))$('shopCoins').textContent=coins;if($('bestWave'))$('bestWave').textContent=bestWave;if($('bestKills'))$('bestKills').textContent=bestKills;saveProfile()}
-function spawnZombie(typeOverride){let side=Math.floor(Math.random()*4),x=side===0?-25:side===1?W+25:rand(0,W),y=side===2?-25:side===3?H+25:rand(0,H);let roll=Math.random(),type=typeOverride||(roll<.18?'runner':roll<.34?'tank':'walker');let cfg=type==='boss'?{size:58,speed:31+wave*1.5,hp:18+wave*3,color:'#a53f55'}:type==='runner'?{size:19,speed:112+wave*3,hp:1,color:'#d6bd45'}:type==='tank'?{size:35,speed:39+wave*2,hp:3,color:'#8e5d42'}:{size:26,speed:64+wave*3,hp:1,color:'#477f4d'};zombies.push({x,y,...cfg,type,maxHp:cfg.hp,hit:0})}
+function spawnZombie(typeOverride){let side=Math.floor(Math.random()*4),x=side===0?-25:side===1?W+25:rand(0,W),y=side===2?-25:side===3?H+25:rand(0,H);let roll=Math.random(),type=typeOverride||(roll<.10?'bomber':roll<.25?'runner':roll<.39?'tank':'walker');let cfg=type==='bomber'?{size:25,speed:88+wave*2,hp:2,color:'#e35b45'}:type==='boss'?{size:58,speed:31+wave*1.5,hp:18+wave*3,color:'#a53f55'}:type==='runner'?{size:19,speed:112+wave*3,hp:1,color:'#d6bd45'}:type==='tank'?{size:35,speed:39+wave*2,hp:3,color:'#8e5d42'}:{size:26,speed:64+wave*3,hp:1,color:'#477f4d'};zombies.push({x,y,...cfg,type,maxHp:cfg.hp,hit:0})}
+function explodeBomber(z){if(z.exploded)return;z.exploded=true;z.hp=0;if(dist(player,z)<112&&player.inv<=0){health=Math.max(0,health-25);player.inv=.65;updateHud();if(health<=0)endGame()}burst(z.x,z.y,'#ff6848',30);}
 function advanceWave(){wave++;for(let i=0;i<Math.min(5+wave*2,30);i++)spawnZombie();if(wave%5===0)spawnZombie('boss');updateHud()}
 function buyDamage(){if(coins<40)return false;coins-=40;damageLevel++;updateHud();return true}
 function buyHealth(){if(coins<20||health>=player.maxHealth)return false;coins-=20;health=Math.min(player.maxHealth,health+35);updateHud();return true}
@@ -73,8 +76,8 @@ player.x=Math.max(22,Math.min(W-22,player.x));player.y=Math.max(22,Math.min(H-22
 if(firing){spawn-=dt;if(spawn<=0){shoot();spawn=weapons[weaponIndex].rate}}
 if(wave%2===0&&Math.random()<dt*.025&&pickups.length<2)pickups.push({x:rand(65,W-65),y:rand(65,H-65),r:13});
 for(const p of pickups){if(dist(player,p)<player.r+p.r){health=Math.min(player.maxHealth,health+25);p.taken=true;burst(p.x,p.y,'#7bdcff',12);updateHud()}}pickups=pickups.filter(p=>!p.taken);
-for(const z of zombies){let a=Math.atan2(player.y-z.y,player.x-z.x);moveEntity(z,Math.cos(a)*z.speed*dt,Math.sin(a)*z.speed*dt,z.size*.42);z.hit=Math.max(0,z.hit-dt);if(dist(player,z)<player.r+z.size*.42&&player.inv<=0){health-=10;player.inv=.65;updateHud();burst(z.x,z.y,'#ff725f',5);if(health<=0){endGame();return}}}
-for(const b of bullets){const nx=b.x+b.vx*dt,ny=b.y+b.vy*dt;b.life-=dt;if(segmentBlocked(b.x,b.y,nx,ny,4)){b.life=0;continue}b.x=nx;b.y=ny;for(const z of zombies){if(z.hp>0&&Math.hypot(b.x-z.x,b.y-z.y)<z.size*.55){z.hp-=b.damage;z.hit=.12;b.life=0;burst(z.x,z.y,z.color,4);if(z.hp<=0){kills++;coins+=z.type==='boss'?100:z.type==='tank'?15:z.type==='runner'?8:5;burst(z.x,z.y,'#8ee66b',10);updateHud()}break}}}
+for(const z of zombies){let a=Math.atan2(player.y-z.y,player.x-z.x);moveEntity(z,Math.cos(a)*z.speed*dt,Math.sin(a)*z.speed*dt,z.size*.42);z.hit=Math.max(0,z.hit-dt);if(z.type==='bomber'&&dist(player,z)<player.r+z.size*.42){explodeBomber(z);if(!running)return;continue}if(dist(player,z)<player.r+z.size*.42&&player.inv<=0){health-=10;player.inv=.65;updateHud();burst(z.x,z.y,'#ff725f',5);if(health<=0){endGame();return}}}
+for(const b of bullets){const nx=b.x+b.vx*dt,ny=b.y+b.vy*dt;b.life-=dt;if(segmentBlocked(b.x,b.y,nx,ny,4)){const crate=obstacleAtSegment(b.x,b.y,nx,ny);if(crate){crate.hp=Math.max(0,crate.hp-1);burst(Math.max(crate.x,Math.min((b.x+nx)/2,crate.x+crate.w)),Math.max(crate.y,Math.min((b.y+ny)/2,crate.y+crate.h)),crate.hp===0?'#e9c45c':'#b68a55',crate.hp===0?16:5)}b.life=0;continue}b.x=nx;b.y=ny;for(const z of zombies){if(z.hp>0&&Math.hypot(b.x-z.x,b.y-z.y)<z.size*.55){z.hp-=b.damage;z.hit=.12;b.life=0;burst(z.x,z.y,z.color,4);if(z.hp<=0){kills++;coins+=z.type==='boss'?100:z.type==='tank'?15:z.type==='runner'?8:5;burst(z.x,z.y,'#8ee66b',10);updateHud()}break}}}
 bullets=bullets.filter(b=>b.life>0&&b.x>-10&&b.x<W+10&&b.y>-10&&b.y<H+10);zombies=zombies.filter(z=>z.hp>0);
 for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;p.vx*=.94;p.vy*=.94}particles=particles.filter(p=>p.life>0);
 if(zombies.length===0)advanceWave();
@@ -84,7 +87,7 @@ ctx.clearRect(0,0,W,H);ctx.fillStyle='#152219';ctx.fillRect(0,0,W,H);
 ctx.strokeStyle='#263c2b';ctx.lineWidth=1;for(let x=0;x<W;x+=48){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}for(let y=0;y<H;y+=48){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}
 const themes=[['#152219','#263c2b','#52745a'],['#242018','#51402a','#9a7440'],['#171d2a','#303d58','#7189b5']];let theme=themes[Math.floor((wave-1)/3)%themes.length];ctx.fillStyle=theme[0];ctx.fillRect(0,0,W,H);ctx.strokeStyle=theme[1];ctx.lineWidth=1;for(let x=0;x<W;x+=48){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}for(let y=0;y<H;y+=48){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}ctx.strokeStyle=theme[2];ctx.lineWidth=8;ctx.strokeRect(4,4,W-8,H-8);
 // Obstáculos sólidos: cajas y barricadas que bloquean paso y proyectiles.
-for(const o of currentObstacles()){ctx.fillStyle=theme[1];ctx.fillRect(o.x,o.y,o.w,o.h);ctx.fillStyle="#ffffff";ctx.globalAlpha=.12;ctx.fillRect(o.x+4,o.y+4,o.w-8,5);ctx.globalAlpha=1;ctx.strokeStyle=theme[2];ctx.lineWidth=3;ctx.strokeRect(o.x+1.5,o.y+1.5,o.w-3,o.h-3);ctx.strokeStyle="#172018";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(o.x+7,o.y+7);ctx.lineTo(o.x+o.w-7,o.y+o.h-7);ctx.moveTo(o.x+o.w-7,o.y+7);ctx.lineTo(o.x+7,o.y+o.h-7);ctx.stroke()}
+for(const o of currentObstacles()){ctx.fillStyle=o.hp<=2?'#8a4935':theme[1];ctx.fillRect(o.x,o.y,o.w,o.h);ctx.fillStyle="#ffffff";ctx.globalAlpha=.12;ctx.fillRect(o.x+4,o.y+4,o.w-8,5);ctx.globalAlpha=1;ctx.strokeStyle=o.hp<=2?'#ff8b62':theme[2];ctx.lineWidth=3;ctx.strokeRect(o.x+1.5,o.y+1.5,o.w-3,o.h-3);ctx.fillStyle='#172018';ctx.fillRect(o.x+5,o.y+o.h-7,o.w-10,3);ctx.fillStyle='#e9c45c';ctx.fillRect(o.x+5,o.y+o.h-7,(o.w-10)*o.hp/6,3);ctx.strokeStyle="#172018";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(o.x+7,o.y+7);ctx.lineTo(o.x+o.w-7,o.y+o.h-7);ctx.moveTo(o.x+o.w-7,o.y+7);ctx.lineTo(o.x+7,o.y+o.h-7);ctx.stroke()}
 for(const p of pickups){ctx.fillStyle='#4bbce8';ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff';ctx.fillRect(p.x-2,p.y-8,4,16);ctx.fillRect(p.x-8,p.y-2,16,4)}
 for(const b of bullets){ctx.fillStyle='#ffe28a';ctx.beginPath();ctx.arc(b.x,b.y,5,0,Math.PI*2);ctx.fill()}
 for(const z of zombies){ctx.save();ctx.translate(z.x,z.y);ctx.rotate(Math.atan2(player.y-z.y,player.x-z.x));ctx.shadowColor=z.color;ctx.shadowBlur=z.type==='tank'?12:5;ctx.fillStyle=z.hit>0?'#ffffff':z.color;ctx.beginPath();ctx.roundRect(-z.size/2,-z.size/2,z.size,z.size,z.type==='tank'?9:5);ctx.fill();ctx.shadowBlur=0;ctx.fillStyle='#d9f5b0';ctx.fillRect(-z.size/2+4,-z.size/2+5,5,5);ctx.fillRect(3,-z.size/2+5,5,5);ctx.fillStyle='#182019';ctx.fillRect(-5,4,10,4);if(z.maxHp>1){ctx.fillStyle='#17251a';ctx.fillRect(-z.size/2,-z.size/2-8,z.size,4);ctx.fillStyle=z.type==='boss'?'#ff5e77':'#f3bd66';ctx.fillRect(-z.size/2,-z.size/2-8,z.size*z.hp/z.maxHp,4)}if(z.type==='boss'){ctx.rotate(-Math.atan2(player.y-z.y,player.x-z.x));ctx.fillStyle='#ffd4dc';ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.fillText('JEFE',0,-z.size/2-13)}ctx.restore()}
@@ -119,12 +122,13 @@ advanceWave,
 setWave:value=>{wave=value;updateHud()},
 setWeapon:value=>{weaponIndex=Math.max(0,Math.min(weapons.length-1,value));unlockedWeapons[weaponIndex]=true;updateHud()},
 shootNow:()=>shoot(),
-spawnZombieAt:(x,y,type='walker')=>{const cfg=type==='tank'?{size:35,speed:39+wave*2,hp:3,color:'#8e5d42'}:type==='runner'?{size:19,speed:112+wave*3,hp:1,color:'#d6bd45'}:{size:26,speed:64+wave*3,hp:1,color:'#477f4d'};zombies.push({x,y,...cfg,type,maxHp:cfg.hp,hit:0})},
+spawnZombieAt:(x,y,type='walker')=>{const cfg=type==='bomber'?{size:25,speed:88+wave*2,hp:2,color:'#e35b45'}:type==='tank'?{size:35,speed:39+wave*2,hp:3,color:'#8e5d42'}:type==='runner'?{size:19,speed:112+wave*3,hp:1,color:'#d6bd45'}:{size:26,speed:64+wave*3,hp:1,color:'#477f4d'};zombies.push({x,y,...cfg,type,maxHp:cfg.hp,hit:0})},
 spawnMedkitAtPlayer:()=>pickups.push({x:player.x,y:player.y,r:13}),
 clearZombies:()=>{zombies=[]},
 clearBullets:()=>{bullets=[]},
 setPlayerPosition:(x,y)=>{player.x=x;player.y=y},
 obstacleDetails:()=>currentObstacles().map(o=>({...o})),
+ damageObstacle:(index,amount=1)=>{const o=currentObstacles()[index];if(o)o.hp=Math.max(0,o.hp-amount)},
 step:dt=>{update(dt);draw()}
 };
 }

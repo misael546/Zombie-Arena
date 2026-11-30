@@ -91,7 +91,8 @@ setWeapon:value=>{weaponIndex=Math.max(0,Math.min(weapons.length-1,value));updat
 shootNow:()=>shoot(),
 spawnZombieAt:(x,y,type='walker')=>{const cfg=type==='tank'?{size:35,speed:39+wave*2,hp:3,color:'#8e5d42'}:type==='runner'?{size:19,speed:112+wave*3,hp:1,color:'#d6bd45'}:{size:26,speed:64+wave*3,hp:1,color:'#477f4d'};zombies.push({x,y,...cfg,type,maxHp:cfg.hp,hit:0})},
 spawnMedkitAtPlayer:()=>pickups.push({x:player.x,y:player.y,r:13}),
-clearZombies:()=>{zombies=[]}
+clearZombies:()=>{zombies=[]},
+clearBullets:()=>{bullets=[]}
 };
 }
 reset();draw();

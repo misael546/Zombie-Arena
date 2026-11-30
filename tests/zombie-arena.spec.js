@@ -323,7 +323,7 @@ test('la escopeta dispara seis perdigones y la pistola uno', async ({ page }) =>
     api.setWeapon(0);
     api.shootNow();
     const pistol = api.snapshot().bullets;
-    api.clearZombies();
+    api.clearBullets();
     api.clearZombies();
     api.spawnZombieAt(p.x + 250, p.y);
     api.setWeapon(2);

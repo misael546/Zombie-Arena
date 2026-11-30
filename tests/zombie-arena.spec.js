@@ -575,16 +575,16 @@ test('un barril explosivo daña a varios zombis cercanos y se consume', async ({
     const api = window.__zombieTest;
     api.clearZombies();
     const p = api.snapshot().player;
+    const initialCoins = api.snapshot().coins;
     const index = api.spawnBarrelAt(p.x + 40, p.y + 5);
     api.spawnZombieAt(p.x + 50, p.y + 15, 'walker');
     api.spawnZombieAt(p.x + 70, p.y - 10, 'tank');
-    const before = api.zombieDetails();
     api.detonateBarrel(index);
-    return { before, after: api.zombieDetails(), barrels: api.barrelDetails(), coins: api.snapshot().coins };
+    return { after: api.zombieDetails(), barrels: api.barrelDetails(), coinsDelta: api.snapshot().coins - initialCoins };
   });
-  expect(result.before.length).toBe(2);
-  expect(result.after.every(z => z.hp < (z.type === 'tank' ? 3 : 1))).toBe(true);
-  expect(result.barrels.some(b => b.active)).toBe(false);
+  expect(result.after.map(z => z.hp)).toEqual([0, 0]);
+  expect(result.coinsDelta).toBe(20);
+  expect(result.barrels.length).toBe(0);
 });
 
 test('un disparo puede detonar un barril explosivo', async ({ page }) => {

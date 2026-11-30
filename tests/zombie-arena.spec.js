@@ -644,20 +644,18 @@ test('en horizontal los controles táctiles permanecen visibles y fijos', async 
 test('mantener pulsado no abre el menú contextual ni permite seleccionar textos', async ({ page }) => {
   await page.goto('http://127.0.0.1:4173/');
   const result = await page.evaluate(() => {
-    let contextMenu = false;
-    let selection = false;
-    document.addEventListener('contextmenu', () => { contextMenu = true; });
-    document.addEventListener('selectstart', () => { selection = true; });
     const target = document.querySelector('.logo');
-    target.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
-    target.dispatchEvent(new Event('selectstart', { bubbles: true, cancelable: true }));
+    const contextEvent = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    const selectionEvent = new Event('selectstart', { bubbles: true, cancelable: true });
+    target.dispatchEvent(contextEvent);
+    target.dispatchEvent(selectionEvent);
     return {
-      contextPrevented: !contextMenu && !document.querySelector('.logo').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })),
-      userSelect: getComputedStyle(target).userSelect,
-      selectionPrevented: !selection
+      contextPrevented: contextEvent.defaultPrevented,
+      selectionPrevented: selectionEvent.defaultPrevented,
+      userSelect: getComputedStyle(target).userSelect
     };
   });
-  expect(result.userSelect).toBe('none');
-  expect(result.selectionPrevented).toBe(true);
   expect(result.contextPrevented).toBe(true);
+  expect(result.selectionPrevented).toBe(true);
+  expect(result.userSelect).toBe('none');
 });

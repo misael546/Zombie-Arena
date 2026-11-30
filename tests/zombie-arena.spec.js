@@ -281,6 +281,7 @@ test('los tres tipos de zombi tienen atributos y resistencia distintos', async (
   const types = await page.evaluate(() => {
     const api = window.__zombieTest;
     api.clearZombies();
+    api.clearBarrels();
     const p = api.snapshot().player;
     api.spawnZombieAt(p.x + 300, p.y, 'walker');
     api.spawnZombieAt(p.x + 350, p.y, 'runner');
@@ -538,6 +539,7 @@ test('el zombi explosivo tiene resistencia propia y explota al tocar al jugador'
   const result = await page.evaluate(() => {
     const api = window.__zombieTest;
     api.clearZombies();
+    api.clearBarrels();
     api.setHealth(100);
     const p = api.snapshot().player;
     api.spawnZombieAt(p.x + 5, p.y, 'bomber');
@@ -593,6 +595,7 @@ test('un disparo puede detonar un barril explosivo', async ({ page }) => {
   const result = await page.evaluate(() => {
     const api = window.__zombieTest;
     api.clearZombies();
+    api.clearBarrels();
     const p = api.snapshot().player;
     api.setPlayerPosition(p.x - 140, p.y);
     api.spawnZombieAt(p.x + 300, p.y, 'walker');
@@ -658,4 +661,51 @@ test('mantener pulsado no abre el menú contextual ni permite seleccionar textos
   expect(result.contextPrevented).toBe(true);
   expect(result.selectionPrevented).toBe(true);
   expect(result.userSelect).toBe('none');
+});
+
+test('los barriles provocan una reacción en cadena, pero no alcanzan los lejanos', async ({ page }) => {
+  await page.goto('http://127.0.0.1:4173/?test=1');
+  await page.locator('#start').click();
+  const result = await page.evaluate(() => {
+    const api = window.__zombieTest;
+    api.clearBarrels();
+    const p = api.snapshot().player;
+    const first = api.spawnBarrelAt(p.x + 25, p.y + 170);
+    api.spawnBarrelAt(p.x + 85, p.y + 170);
+    api.spawnBarrelAt(p.x + 245, p.y + 170);
+    api.detonateBarrel(first);
+    return api.barrelDetails().map(b => Math.round(b.x - p.x));
+  });
+  expect(result).toEqual([245]);
+});
+
+test('el área de juego cabe en horizontal y deja los controles dentro de la pantalla', async ({ browser }) => {
+  const context = await browser.newContext({
+    viewport: { width: 844, height: 390 },
+    screen: { width: 844, height: 390 },
+    isMobile: true,
+    hasTouch: true
+  });
+  const page = await context.newPage();
+  await page.goto('http://127.0.0.1:4173/');
+  await page.locator('#start').tap();
+  const layout = await page.evaluate(() => {
+    const canvas = document.querySelector('#game').getBoundingClientRect();
+    const controls = document.querySelector('.mobile').getBoundingClientRect();
+    return {
+      canvasBottom: canvas.bottom,
+      controlsTop: controls.top,
+      controlsBottom: controls.bottom,
+      height: innerHeight,
+      canvasWidth: canvas.width,
+      canvasHeight: canvas.height,
+      scrollHeight: document.documentElement.scrollHeight,
+      clientHeight: document.documentElement.clientHeight
+    };
+  });
+  expect(layout.canvasBottom).toBeLessThanOrEqual(layout.controlsTop + 1);
+  expect(layout.controlsBottom).toBeLessThanOrEqual(layout.height);
+  expect(layout.scrollHeight).toBeLessThanOrEqual(layout.clientHeight + 1);
+  expect(layout.canvasWidth / layout.canvasHeight).toBeCloseTo(1.6, 1);
+  await context.close();
 });

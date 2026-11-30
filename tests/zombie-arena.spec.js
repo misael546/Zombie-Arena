@@ -59,9 +59,11 @@ test('carga, inicia, dibuja el escenario y no genera errores', async ({ page }) 
   expect(errors).toEqual([]);
 });
 
-test('el teclado cambia entre pistola, rifle y escopeta', async ({ page }) => {
+test('el teclado cambia entre pistola, rifle y escopeta desbloqueadas', async ({ page }) => {
   const errors = watchErrors(page);
-  await startGame(page);
+  await page.goto('http://127.0.0.1:4173/?test=1');
+  await page.locator('#start').click();
+  await page.evaluate(() => { window.__zombieTest.addCoins(200); window.__zombieTest.buyWeapon(1); window.__zombieTest.buyWeapon(2); });
   const weapon = page.locator('#weapon');
   await expect(weapon).toHaveText('PISTOLA');
   await page.keyboard.press('2');
@@ -388,4 +390,67 @@ test('el HUD actualiza las monedas ganadas y la tienda bloquea compras sin saldo
   const state = await page.evaluate(() => window.__zombieTest.snapshot());
   expect(state.coins).toBe(0);
   expect(state.damageLevel).toBe(0);
+});
+
+
+test('se puede elegir soldado, explorador o médico antes de iniciar', async ({ page }) => {
+  await page.goto('http://127.0.0.1:4173/?test=1');
+  await page.locator('[data-class="scout"]').click();
+  await page.locator('#start').click();
+  let state = await page.evaluate(() => window.__zombieTest.snapshot());
+  expect(state.selectedClass).toBe('scout');
+  expect(state.player.speed).toBe(295);
+  expect(state.health).toBe(85);
+  await page.reload();
+  await page.locator('[data-class="medic"]').click();
+  await page.locator('#start').click();
+  state = await page.evaluate(() => window.__zombieTest.snapshot());
+  expect(state.selectedClass).toBe('medic');
+  expect(state.health).toBe(130);
+  expect(state.player.maxHealth).toBe(130);
+});
+
+test('la habilidad del médico recupera 30 puntos y activa enfriamiento', async ({ page }) => {
+  await page.goto('http://127.0.0.1:4173/?test=1');
+  await page.locator('[data-class="medic"]').click();
+  await page.locator('#start').click();
+  const state = await page.evaluate(() => {
+    const api=window.__zombieTest;
+    api.setHealth(60);
+    api.activateAbility();
+    return api.snapshot();
+  });
+  expect(state.health).toBe(90);
+  expect(state.abilityCooldown).toBe(18);
+});
+
+test('la habilidad del explorador aumenta temporalmente su velocidad', async ({ page }) => {
+  await page.goto('http://127.0.0.1:4173/?test=1');
+  await page.locator('[data-class="scout"]').click();
+  await page.locator('#start').click();
+  const state = await page.evaluate(() => {
+    const api=window.__zombieTest;
+    api.activateAbility();
+    return api.snapshot();
+  });
+  expect(state.player.speed).toBe(531);
+  expect(state.abilityCooldown).toBe(15);
+});
+
+test('el rifle y la escopeta requieren monedas para desbloquearse', async ({ page }) => {
+  await page.goto('http://127.0.0.1:4173/?test=1');
+  await page.locator('#start').click();
+  const result = await page.evaluate(() => {
+    const api=window.__zombieTest;
+    const before=api.snapshot().unlockedWeapons;
+    const denied=api.buyWeapon(1);
+    api.addCoins(80);
+    const bought=api.buyWeapon(1);
+    return {before,denied,bought,after:api.snapshot()};
+  });
+  expect(result.before).toEqual([true,false,false]);
+  expect(result.denied).toBe(false);
+  expect(result.bought).toBe(true);
+  expect(result.after.coins).toBe(0);
+  expect(result.after.unlockedWeapons).toEqual([true,true,false]);
 });

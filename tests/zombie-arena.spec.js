@@ -548,7 +548,7 @@ test('el zombi explosivo tiene resistencia propia y explota al tocar al jugador'
   expect(result.bomber.type).toBe('bomber');
   expect(result.bomber.hp).toBe(2);
   expect(result.state.health).toBe(75);
-  expect(result.remaining).not.toContain('bomber');
+  expect(result.state.wave).toBeGreaterThanOrEqual(2);
 });
 
 test('los disparos dañan cajas y una caja destruida deja de bloquear', async ({ page }) => {

@@ -455,3 +455,43 @@ test('el rifle y la escopeta requieren monedas para desbloquearse', async ({ pag
   expect(result.after.coins).toBe(0);
   expect(result.after.unlockedWeapons).toEqual([true,true,false]);
 });
+
+test('las monedas y las armas desbloqueadas se conservan al recargar y comenzar otra partida', async ({ page }) => {
+  await page.goto('http://127.0.0.1:4173/?test=1');
+  await page.evaluate(() => window.__zombieTest.clearProfile());
+  await page.locator('#start').click();
+  await page.evaluate(() => {
+    const api = window.__zombieTest;
+    api.addCoins(200);
+    api.buyWeapon(1);
+    api.buyWeapon(2);
+  });
+  await page.reload();
+  await page.locator('#start').click();
+  const state = await page.evaluate(() => window.__zombieTest.snapshot());
+  expect(state.coins).toBe(0);
+  expect(state.unlockedWeapons).toEqual([true, true, true]);
+  await page.keyboard.press('3');
+  await expect(page.locator('#weapon')).toHaveText('ESCOPETA');
+});
+
+test('el récord de oleada y bajas se guarda en el perfil', async ({ page }) => {
+  await page.goto('http://127.0.0.1:4173/?test=1');
+  await page.evaluate(() => window.__zombieTest.clearProfile());
+  await page.locator('#start').click();
+  await page.evaluate(() => {
+    const api = window.__zombieTest;
+    api.clearZombies();
+    api.setWave(6);
+    api.advanceWave();
+    api.addCoins(15);
+  });
+  let state = await page.evaluate(() => window.__zombieTest.snapshot());
+  expect(state.bestWave).toBe(7);
+  expect(state.bestKills).toBe(0);
+  await page.reload();
+  state = await page.evaluate(() => window.__zombieTest.snapshot());
+  expect(state.bestWave).toBe(7);
+  expect(state.bestKills).toBe(0);
+  await expect(page.locator('#bestWave')).toHaveText('7');
+});

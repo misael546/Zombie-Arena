@@ -333,3 +333,59 @@ test('la escopeta dispara seis perdigones y la pistola uno', async ({ page }) =>
   expect(counts.pistol).toBe(1);
   expect(counts.shotgun).toBe(6);
 });
+
+
+test('la tienda muestra monedas y compra una mejora de daño', async ({ page }) => {
+  await page.goto('http://127.0.0.1:4173/?test=1');
+  await page.locator('#start').click();
+  await page.evaluate(() => window.__zombieTest.addCoins(80));
+  await page.locator('#shopOpen').click();
+  await expect(page.locator('#shopPanel')).toBeVisible();
+  await expect(page.locator('#shopCoins')).toHaveText('80');
+  await page.locator('#buyDamage').click();
+  const state = await page.evaluate(() => window.__zombieTest.snapshot());
+  expect(state.coins).toBe(40);
+  expect(state.damageLevel).toBe(1);
+  await page.locator('#shopClose').click();
+  await expect(page.locator('#shopPanel')).toBeHidden();
+});
+
+test('el botiquín de la tienda cuesta monedas y recupera vida', async ({ page }) => {
+  await page.goto('http://127.0.0.1:4173/?test=1');
+  await page.locator('#start').click();
+  await page.evaluate(() => {
+    window.__zombieTest.setHealth(50);
+    window.__zombieTest.addCoins(20);
+  });
+  await page.locator('#shopOpen').click();
+  await page.locator('#buyHealth').click();
+  const state = await page.evaluate(() => window.__zombieTest.snapshot());
+  expect(state.health).toBe(85);
+  expect(state.coins).toBe(0);
+});
+
+test('cada cinco oleadas aparece un jefe con mucha resistencia', async ({ page }) => {
+  await page.goto('http://127.0.0.1:4173/?test=1');
+  await page.locator('#start').click();
+  const boss = await page.evaluate(() => {
+    const api = window.__zombieTest;
+    api.clearZombies();
+    api.setWave(4);
+    api.advanceWave();
+    return api.zombieDetails().find(z => z.type === 'boss');
+  });
+  expect(boss).toBeTruthy();
+  expect(boss.hp).toBe(33);
+  expect(boss.size).toBe(58);
+});
+
+test('el HUD actualiza las monedas ganadas y la tienda bloquea compras sin saldo', async ({ page }) => {
+  await page.goto('http://127.0.0.1:4173/?test=1');
+  await page.locator('#start').click();
+  await page.locator('#shopOpen').click();
+  await expect(page.locator('#shopCoins')).toHaveText('0');
+  await page.locator('#buyDamage').click();
+  const state = await page.evaluate(() => window.__zombieTest.snapshot());
+  expect(state.coins).toBe(0);
+  expect(state.damageLevel).toBe(0);
+});

@@ -88,7 +88,11 @@ if(new URLSearchParams(location.search).has('test')){
 window.__zombieTest={
 snapshot:()=>({health,kills,wave,zombies:zombies.length,bullets:bullets.length,coins,damageLevel,player:{x:player.x,y:player.y},weapon:weapons[weaponIndex].name}),
 zombieDetails:()=>zombies.map(z=>({type:z.type,speed:z.speed,hp:z.hp,maxHp:z.maxHp,size:z.size})),
-setHealth:value=>{health=value;updateHud()},\naddCoins:value=>{coins+=value;updateHud()},\nbuyDamage,\nbuyHealth,\nadvanceWave,
+setHealth:value=>{health=value;updateHud()},
+addCoins:value=>{coins+=value;updateHud()},
+buyDamage,
+buyHealth,
+advanceWave,
 setWave:value=>{wave=value;updateHud()},
 setWeapon:value=>{weaponIndex=Math.max(0,Math.min(weapons.length-1,value));updateHud()},
 shootNow:()=>shoot(),

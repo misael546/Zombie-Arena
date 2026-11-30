@@ -530,3 +530,39 @@ test('los proyectiles chocan contra las barricadas y no atraviesan cajas', async
   expect(result.zombie.hp).toBe(1);
   expect(result.bullets).toBe(0);
 });
+
+
+test('el zombi explosivo tiene resistencia propia y explota al tocar al jugador', async ({ page }) => {
+  await page.goto('http://127.0.0.1:4173/?test=1');
+  await page.locator('#start').click();
+  const result = await page.evaluate(() => {
+    const api = window.__zombieTest;
+    api.clearZombies();
+    api.setHealth(100);
+    const p = api.snapshot().player;
+    api.spawnZombieAt(p.x + 5, p.y, 'bomber');
+    const bomber = api.zombieDetails()[0];
+    api.step(0.02);
+    return { bomber, state: api.snapshot() };
+  });
+  expect(result.bomber.type).toBe('bomber');
+  expect(result.bomber.hp).toBe(2);
+  expect(result.state.health).toBe(75);
+  expect(result.state.zombies).toBe(0);
+});
+
+test('los disparos dañan cajas y una caja destruida deja de bloquear', async ({ page }) => {
+  await page.goto('http://127.0.0.1:4173/?test=1');
+  await page.locator('#start').click();
+  const result = await page.evaluate(() => {
+    const api = window.__zombieTest;
+    const obstacle = api.obstacleDetails()[0];
+    api.damageObstacle(0, 5);
+    const before = api.obstacleDetails()[0].hp;
+    api.damageObstacle(0, 1);
+    const after = api.obstacleDetails().length;
+    return { before, after, original: obstacle };
+  });
+  expect(result.before).toBe(1);
+  expect(result.after).toBe(4);
+});

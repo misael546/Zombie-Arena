@@ -126,9 +126,10 @@ test('los controles táctiles aparecen y cambian de arma', async ({ browser }) =
   });
   const page = await context.newPage();
   const errors = watchErrors(page);
-  await page.goto('http://127.0.0.1:4173/');
+  await page.goto('http://127.0.0.1:4173/?test=1');
   await page.locator('#start').tap();
   await expect(page.locator('#overlay')).toBeHidden();
+  await page.evaluate(() => { window.__zombieTest.addCoins(200); window.__zombieTest.buyWeapon(1); window.__zombieTest.buyWeapon(2); });
   await expect(page.locator('#stick')).toBeVisible();
   await expect(page.locator('#fire')).toBeVisible();
   await page.locator('#weaponBtn').tap();

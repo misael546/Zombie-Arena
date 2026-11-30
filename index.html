@@ -80,6 +80,16 @@ canvas.addEventListener('pointerup',()=>firing=false);
 canvas.addEventListener('pointercancel',()=>firing=false); 
 canvas.addEventListener('lostpointercapture',()=>firing=false); 
 window.addEventListener('blur',()=>{firing=false;release()});
+// Instrumentación determinista exclusiva para las pruebas automatizadas.
+if(new URLSearchParams(location.search).has('test')){
+window.__zombieTest={
+snapshot:()=>({health,kills,wave,zombies:zombies.length,player:{x:player.x,y:player.y}}),
+setHealth:value=>{health=value;updateHud()},
+spawnZombieAt:(x,y,type='walker')=>{const cfg=type==='tank'?{size:35,speed:39+wave*2,hp:3,color:'#8e5d42'}:type==='runner'?{size:19,speed:112+wave*3,hp:1,color:'#d6bd45'}:{size:26,speed:64+wave*3,hp:1,color:'#477f4d'};zombies.push({x,y,...cfg,type,maxHp:cfg.hp,hit:0})},
+spawnMedkitAtPlayer:()=>pickups.push({x:player.x,y:player.y,r:13}),
+clearZombies:()=>{zombies=[]}
+};
+}
 reset();draw();
 })();
 </script></body></html>

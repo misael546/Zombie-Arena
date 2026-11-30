@@ -566,3 +566,41 @@ test('los disparos dañan cajas y una caja destruida deja de bloquear', async ({
   expect(result.before).toBe(1);
   expect(result.after).toBe(4);
 });
+
+
+test('un barril explosivo daña a varios zombis cercanos y se consume', async ({ page }) => {
+  await page.goto('http://127.0.0.1:4173/?test=1');
+  await page.locator('#start').click();
+  const result = await page.evaluate(() => {
+    const api = window.__zombieTest;
+    api.clearZombies();
+    const p = api.snapshot().player;
+    const index = api.spawnBarrelAt(p.x + 40, p.y + 5);
+    api.spawnZombieAt(p.x + 50, p.y + 15, 'walker');
+    api.spawnZombieAt(p.x + 70, p.y - 10, 'tank');
+    const before = api.zombieDetails();
+    api.detonateBarrel(index);
+    return { before, after: api.zombieDetails(), barrels: api.barrelDetails(), coins: api.snapshot().coins };
+  });
+  expect(result.before.length).toBe(2);
+  expect(result.after.every(z => z.hp < (z.type === 'tank' ? 3 : 1))).toBe(true);
+  expect(result.barrels.some(b => b.active)).toBe(false);
+});
+
+test('un disparo puede detonar un barril explosivo', async ({ page }) => {
+  await page.goto('http://127.0.0.1:4173/?test=1');
+  await page.locator('#start').click();
+  const result = await page.evaluate(() => {
+    const api = window.__zombieTest;
+    api.clearZombies();
+    const p = api.snapshot().player;
+    api.setPlayerPosition(p.x - 140, p.y);
+    api.spawnZombieAt(p.x + 300, p.y, 'walker');
+    const index = api.spawnBarrelAt(p.x + 30, p.y);
+    api.shootNow();
+    api.step(0.25);
+    return { barrels: api.barrelDetails(), bullets: api.snapshot().bullets };
+  });
+  expect(result.barrels.length).toBe(0);
+  expect(result.bullets).toBe(0);
+});

@@ -495,3 +495,38 @@ test('el récord de oleada y bajas se guarda en el perfil', async ({ page }) => 
   expect(state.bestKills).toBe(0);
   await expect(page.locator('#bestWave')).toHaveText('7');
 });
+
+test('los obstáculos detienen al jugador y cambian con el escenario', async ({ page }) => {
+  await page.goto('http://127.0.0.1:4173/?test=1');
+  await page.locator('#start').click();
+  const result = await page.evaluate(() => {
+    const api = window.__zombieTest;
+    const obstacle = api.obstacleDetails()[0];
+    api.setPlayerPosition(obstacle.x - 35, obstacle.y + obstacle.h / 2);
+    api.step(0.2);
+    const stoppedX = api.snapshot().player.x;
+    api.setWave(4);
+    const nextMap = api.obstacleDetails();
+    return { obstacle, stoppedX, nextMap };
+  });
+  expect(result.stoppedX).toBeLessThanOrEqual(result.obstacle.x - 17);
+  expect(result.nextMap[0].x).not.toBe(result.obstacle.x);
+});
+
+test('los proyectiles chocan contra las barricadas y no atraviesan cajas', async ({ page }) => {
+  await page.goto('http://127.0.0.1:4173/?test=1');
+  await page.locator('#start').click();
+  const result = await page.evaluate(() => {
+    const api = window.__zombieTest;
+    api.clearZombies();
+    const obstacle = api.obstacleDetails()[0];
+    const y = obstacle.y + obstacle.h / 2;
+    api.setPlayerPosition(obstacle.x - 100, y);
+    api.spawnZombieAt(obstacle.x + obstacle.w + 100, y);
+    api.shootNow();
+    api.step(0.5);
+    return { bullets: api.snapshot().bullets, zombie: api.zombieDetails()[0] };
+  });
+  expect(result.zombie.hp).toBe(1);
+  expect(result.bullets).toBe(0);
+});

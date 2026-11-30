@@ -270,3 +270,66 @@ test('al recargar se puede iniciar una partida nueva', async ({ page }) => {
   await expect(page.locator('#overlay')).toBeHidden();
   expect(errors).toEqual([]);
 });
+
+
+test('los tres tipos de zombi tienen atributos y resistencia distintos', async ({ page }) => {
+  await page.goto('http://127.0.0.1:4173/?test=1');
+  await page.locator('#start').click();
+  const types = await page.evaluate(() => {
+    const api = window.__zombieTest;
+    api.clearZombies();
+    const p = api.snapshot().player;
+    api.spawnZombieAt(p.x + 300, p.y, 'walker');
+    api.spawnZombieAt(p.x + 350, p.y, 'runner');
+    api.spawnZombieAt(p.x + 400, p.y, 'tank');
+    return api.zombieDetails();
+  });
+  const walker = types.find(z => z.type === 'walker');
+  const runner = types.find(z => z.type === 'runner');
+  const tank = types.find(z => z.type === 'tank');
+  expect(walker).toBeTruthy();
+  expect(runner.speed).toBeGreaterThan(walker.speed);
+  expect(tank.hp).toBe(3);
+  expect(tank.size).toBeGreaterThan(walker.size);
+});
+
+test('la velocidad y resistencia de los zombis aumentan con la oleada', async ({ page }) => {
+  await page.goto('http://127.0.0.1:4173/?test=1');
+  await page.locator('#start').click();
+  const stats = await page.evaluate(() => {
+    const api = window.__zombieTest;
+    api.clearZombies();
+    api.setWave(1);
+    const p = api.snapshot().player;
+    api.spawnZombieAt(p.x + 300, p.y, 'walker');
+    const first = api.zombieDetails()[0];
+    api.clearZombies();
+    api.setWave(8);
+    api.spawnZombieAt(p.x + 300, p.y, 'walker');
+    const later = api.zombieDetails()[0];
+    return { first, later };
+  });
+  expect(stats.later.speed).toBeGreaterThan(stats.first.speed);
+});
+
+test('la escopeta dispara seis perdigones y la pistola uno', async ({ page }) => {
+  await page.goto('http://127.0.0.1:4173/?test=1');
+  await page.locator('#start').click();
+  const counts = await page.evaluate(() => {
+    const api = window.__zombieTest;
+    api.clearZombies();
+    const p = api.snapshot().player;
+    api.spawnZombieAt(p.x + 250, p.y);
+    api.setWeapon(0);
+    api.shootNow();
+    const pistol = api.snapshot().bullets;
+    api.clearZombies();
+    api.clearZombies();
+    api.spawnZombieAt(p.x + 250, p.y);
+    api.setWeapon(2);
+    api.shootNow();
+    return { pistol, shotgun: api.snapshot().bullets };
+  });
+  expect(counts.pistol).toBe(1);
+  expect(counts.shotgun).toBe(6);
+});

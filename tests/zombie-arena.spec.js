@@ -576,6 +576,7 @@ test('un barril explosivo daña a varios zombis cercanos y se consume', async ({
   const result = await page.evaluate(() => {
     const api = window.__zombieTest;
     api.clearZombies();
+    api.clearBarrels();
     const p = api.snapshot().player;
     const initialCoins = api.snapshot().coins;
     const index = api.spawnBarrelAt(p.x + 40, p.y + 5);

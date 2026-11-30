@@ -604,3 +604,60 @@ test('un disparo puede detonar un barril explosivo', async ({ page }) => {
   expect(result.barrels.length).toBe(0);
   expect(result.bullets).toBe(0);
 });
+
+test('en horizontal los controles táctiles permanecen visibles y fijos', async ({ browser }) => {
+  const context = await browser.newContext({
+    viewport: { width: 844, height: 390 },
+    screen: { width: 844, height: 390 },
+    isMobile: true,
+    hasTouch: true
+  });
+  const page = await context.newPage();
+  const errors = watchErrors(page);
+  await page.goto('http://127.0.0.1:4173/?test=1');
+  await page.locator('#start').tap();
+  const layout = await page.evaluate(() => {
+    const controls = document.querySelector('.mobile').getBoundingClientRect();
+    const stick = document.querySelector('#stick').getBoundingClientRect();
+    const fire = document.querySelector('#fire').getBoundingClientRect();
+    return {
+      visible: getComputedStyle(document.querySelector('.mobile')).display !== 'none',
+      fixed: getComputedStyle(document.querySelector('.mobile')).position === 'fixed',
+      controlsBottom: controls.bottom,
+      viewportHeight: window.innerHeight,
+      stickBottom: stick.bottom,
+      fireBottom: fire.bottom,
+      scrollWidth: document.documentElement.scrollWidth,
+      viewportWidth: document.documentElement.clientWidth
+    };
+  });
+  expect(layout.visible).toBe(true);
+  expect(layout.fixed).toBe(true);
+  expect(layout.controlsBottom).toBeLessThanOrEqual(layout.viewportHeight);
+  expect(layout.stickBottom).toBeLessThanOrEqual(layout.viewportHeight);
+  expect(layout.fireBottom).toBeLessThanOrEqual(layout.viewportHeight);
+  expect(layout.scrollWidth).toBeLessThanOrEqual(layout.viewportWidth);
+  expect(errors).toEqual([]);
+  await context.close();
+});
+
+test('mantener pulsado no abre el menú contextual ni permite seleccionar textos', async ({ page }) => {
+  await page.goto('http://127.0.0.1:4173/');
+  const result = await page.evaluate(() => {
+    let contextMenu = false;
+    let selection = false;
+    document.addEventListener('contextmenu', () => { contextMenu = true; });
+    document.addEventListener('selectstart', () => { selection = true; });
+    const target = document.querySelector('.logo');
+    target.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    target.dispatchEvent(new Event('selectstart', { bubbles: true, cancelable: true }));
+    return {
+      contextPrevented: !contextMenu && !document.querySelector('.logo').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })),
+      userSelect: getComputedStyle(target).userSelect,
+      selectionPrevented: !selection
+    };
+  });
+  expect(result.userSelect).toBe('none');
+  expect(result.selectionPrevented).toBe(true);
+  expect(result.contextPrevented).toBe(true);
+});

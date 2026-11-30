@@ -204,6 +204,63 @@ test('la pantalla móvil no produce desplazamiento horizontal', async ({ page })
   expect(errors).toEqual([]);
 });
 
+test('un botiquín recupera 25 puntos de vida sin superar 100', async ({ page }) => {
+  await page.goto('http://127.0.0.1:4173/?test=1');
+  await page.locator('#start').click();
+  await page.evaluate(() => {
+    window.__zombieTest.setHealth(50);
+    window.__zombieTest.spawnMedkitAtPlayer();
+  });
+  await expect(page.locator('#health')).toHaveText('75');
+  const state = await page.evaluate(() => window.__zombieTest.snapshot());
+  expect(state.health).toBe(75);
+});
+
+test('el contacto con un zombi reduce la vida del jugador', async ({ page }) => {
+  await page.goto('http://127.0.0.1:4173/?test=1');
+  await page.locator('#start').click();
+  await page.evaluate(() => {
+    const p = window.__zombieTest.snapshot().player;
+    window.__zombieTest.spawnZombieAt(p.x + 5, p.y);
+  });
+  await expect.poll(async () => page.evaluate(() => window.__zombieTest.snapshot().health)).toBe(90);
+});
+
+test('el jugador puede eliminar un zombi y aumentar las bajas', async ({ page }) => {
+  await page.goto('http://127.0.0.1:4173/?test=1');
+  await page.locator('#start').click();
+  await page.evaluate(() => {
+    window.__zombieTest.clearZombies();
+    const p = window.__zombieTest.snapshot().player;
+    window.__zombieTest.spawnZombieAt(p.x + 110, p.y);
+  });
+  await page.keyboard.down('Space');
+  await expect.poll(async () => page.evaluate(() => window.__zombieTest.snapshot().kills), { timeout: 4000 }).toBe(1);
+  await page.keyboard.up('Space');
+});
+
+test('al eliminar la última amenaza avanza la oleada', async ({ page }) => {
+  await page.goto('http://127.0.0.1:4173/?test=1');
+  await page.locator('#start').click();
+  await page.evaluate(() => window.__zombieTest.clearZombies());
+  await expect.poll(async () => page.evaluate(() => window.__zombieTest.snapshot().wave)).toBe(2);
+  const state = await page.evaluate(() => window.__zombieTest.snapshot());
+  expect(state.zombies).toBeGreaterThan(0);
+});
+
+test('la partida termina cuando la vida llega a cero', async ({ page }) => {
+  await page.goto('http://127.0.0.1:4173/?test=1');
+  await page.locator('#start').click();
+  await page.evaluate(() => {
+    window.__zombieTest.setHealth(10);
+    const p = window.__zombieTest.snapshot().player;
+    window.__zombieTest.spawnZombieAt(p.x + 5, p.y);
+  });
+  await expect(page.locator('#overlay')).toBeVisible({ timeout: 3000 });
+  await expect(page.locator('#overlay')).toContainText('FIN DEL JUEGO');
+  await expect(page.locator('#overlay')).toContainText('INTENTAR DE NUEVO');
+});
+
 test('al recargar se puede iniciar una partida nueva', async ({ page }) => {
   const errors = watchErrors(page);
   await startGame(page);

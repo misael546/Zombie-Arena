@@ -137,6 +137,61 @@ test('los controles táctiles aparecen y cambian de arma', async ({ browser }) =
   await context.close();
 });
 
+test('el joystick táctil mueve al jugador', async ({ browser }) => {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true
+  });
+  const page = await context.newPage();
+  const errors = watchErrors(page);
+  await page.goto('http://127.0.0.1:4173/');
+  await page.locator('#start').tap();
+  await expect(page.locator('#overlay')).toBeHidden();
+
+  const before = await pixelStats(page);
+  const stick = await page.locator('#stick').boundingBox();
+  await page.mouse.move(stick.x + stick.width / 2, stick.y + stick.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(stick.x + stick.width / 2 + 30, stick.y + stick.height / 2, { steps: 5 });
+  await page.waitForTimeout(450);
+  await page.mouse.up();
+  const after = await pixelStats(page);
+
+  expect(after.playerX).toBeGreaterThan(before.playerX + 15);
+  expect(errors).toEqual([]);
+  await context.close();
+});
+
+test('el botón táctil de disparo genera proyectiles', async ({ browser }) => {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true
+  });
+  const page = await context.newPage();
+  const errors = watchErrors(page);
+  await page.goto('http://127.0.0.1:4173/');
+  await page.locator('#start').tap();
+  await expect(page.locator('#overlay')).toBeHidden();
+
+  await page.locator('#fire').dispatchEvent('pointerdown', {
+    pointerId: 1,
+    pointerType: 'touch',
+    isPrimary: true,
+    button: 0
+  });
+  await expect.poll(async () => (await pixelStats(page)).bulletPixels, { timeout: 3000 }).toBeGreaterThan(0);
+  await page.locator('#fire').dispatchEvent('pointerup', {
+    pointerId: 1,
+    pointerType: 'touch',
+    isPrimary: true,
+    button: 0
+  });
+  expect(errors).toEqual([]);
+  await context.close();
+});
+
 test('la pantalla móvil no produce desplazamiento horizontal', async ({ page }) => {
   const errors = watchErrors(page);
   await page.setViewportSize({ width: 360, height: 800 });
